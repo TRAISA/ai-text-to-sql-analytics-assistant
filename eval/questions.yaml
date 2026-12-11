@@ -206,7 +206,7 @@
     JOIN dim_customer AS c ON c.customer_key = o.customer_key
     WHERE o.delivery_days IS NOT NULL
     GROUP BY c.province
-    ORDER BY average_delivery_days DESC
+    ORDER BY average_delivery_days DESC, c.province
 
 - id: m09
   difficulty: medium
