@@ -52,13 +52,15 @@ def last_user_text(request: dict) -> str:
 
 def reference_responder(request: dict) -> dict:
     """Answer known evaluation questions with their reference SQL; explain requests with text."""
-    from text_to_sql.evaluate import load_questions
+    from text_to_sql.questions import load_questions
 
     if "output_config" not in request or "format" not in request["output_config"]:
         return message("This is the local stand-in, so there is no real explanation here.")
     question = request["messages"][0]["content"]
     for q in load_questions():
         if q.question == question:
+            if not q.answerable:
+                return draft("", answerable=False, assumptions="The data has no such figures.")
             note = "Reference SQL from the evaluation set (local stand-in, not a model answer)."
             return draft(q.sql, title=q.question, assumptions=note)
     if "could not run that query" in last_user_text(request):

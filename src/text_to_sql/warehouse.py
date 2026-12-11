@@ -75,7 +75,7 @@ def main() -> None:
     build(args.seed, args.scale)
     from text_to_sql.context import write_app_config  # needs the snapshot just written
 
-    print(f"wrote {write_app_config().relative_to(SNAPSHOT_DIR.parents[1])}")
+    print(f"wrote {write_app_config().relative_to(SNAPSHOT_DIR.parents[2])}")
 
 
 if __name__ == "__main__":

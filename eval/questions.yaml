@@ -1,0 +1,426 @@
+# Evaluation set: business questions with reference SQL written by the BI team.
+# A model's answer counts as correct when its query returns the same rows as the reference
+# (see src/text_to_sql/evaluate.py for exactly how results are compared). None of these questions
+# appear among the prompt's own examples. `demo: true` questions also appear in the web app.
+
+- id: e01
+  difficulty: easy
+  question: How many orders did we receive in 2025?
+  sql: |-
+    SELECT COUNT(*) AS orders
+    FROM fact_orders AS o
+    JOIN dim_date AS d ON d.date_key = o.order_date_key
+    WHERE d.year = 2025 AND o.order_status <> 'cancelled'
+
+- id: e02
+  difficulty: easy
+  demo: true
+  question: What is our revenue so far this year?
+  sql: |-
+    SELECT ROUND(SUM(o.net_revenue), 2) AS revenue
+    FROM fact_orders AS o
+    JOIN dim_date AS d ON d.date_key = o.order_date_key
+    WHERE d.year = 2026
+
+- id: e03
+  difficulty: easy
+  demo: true
+  question: How many customers do we have in each province?
+  sql: |-
+    SELECT c.province, COUNT(DISTINCT o.customer_key) AS customers
+    FROM fact_orders AS o
+    JOIN dim_customer AS c ON c.customer_key = o.customer_key
+    WHERE o.order_status <> 'cancelled'
+    GROUP BY c.province
+    ORDER BY customers DESC
+
+- id: e04
+  difficulty: easy
+  question: Which product categories do we sell?
+  sql: |-
+    SELECT category_name
+    FROM dim_product_category
+    ORDER BY category_name
+
+- id: e05
+  difficulty: easy
+  question: What is the average review score across all orders with a review?
+  sql: |-
+    SELECT ROUND(AVG(review_score), 2) AS average_review_score
+    FROM fact_orders
+    WHERE review_score IS NOT NULL
+
+- id: e06
+  difficulty: easy
+  question: How many orders have been cancelled in total?
+  sql: |-
+    SELECT COUNT(*) AS cancelled_orders
+    FROM fact_orders
+    WHERE order_status = 'cancelled'
+
+- id: e07
+  difficulty: easy
+  question: What was our average order value in 2025?
+  sql: |-
+    SELECT ROUND(SUM(o.net_revenue) / COUNT(*), 2) AS average_order_value
+    FROM fact_orders AS o
+    JOIN dim_date AS d ON d.date_key = o.order_date_key
+    WHERE d.year = 2025 AND o.order_status <> 'cancelled'
+
+- id: e08
+  difficulty: easy
+  question: What is the average list price of the products in each category?
+  sql: |-
+    SELECT c.category_name, ROUND(AVG(p.list_price), 2) AS average_list_price
+    FROM dim_product AS p
+    JOIN dim_product_category AS c ON c.category_key = p.category_key
+    GROUP BY c.category_name
+    ORDER BY average_list_price DESC
+
+- id: e09
+  difficulty: easy
+  question: How many orders were paid with each payment method?
+  sql: |-
+    SELECT pt.payment_type_name, COUNT(*) AS orders
+    FROM fact_orders AS o
+    JOIN dim_payment_type AS pt ON pt.payment_type_key = o.payment_type_key
+    WHERE o.order_status <> 'cancelled'
+    GROUP BY pt.payment_type_name
+    ORDER BY orders DESC
+
+- id: e10
+  difficulty: easy
+  question: What was our revenue in November 2026?
+  sql: |-
+    SELECT ROUND(SUM(o.net_revenue), 2) AS revenue
+    FROM fact_orders AS o
+    JOIN dim_date AS d ON d.date_key = o.order_date_key
+    WHERE d.month_start = DATE '2026-11-01'
+
+- id: e11
+  difficulty: easy
+  question: How many units did we sell in 2025?
+  sql: |-
+    SELECT SUM(i.quantity) AS units_sold
+    FROM fact_order_items AS i
+    JOIN dim_date AS d ON d.date_key = i.order_date_key
+    WHERE d.year = 2025 AND NOT i.is_cancelled AND NOT i.is_returned
+
+- id: e12
+  difficulty: easy
+  question: How many new customers did we gain in 2026?
+  sql: |-
+    SELECT COUNT(*) AS new_customers
+    FROM dim_customer
+    WHERE first_order_date BETWEEN DATE '2026-01-01' AND DATE '2026-12-31'
+
+- id: m01
+  difficulty: medium
+  demo: true
+  question: Show monthly revenue for 2026.
+  sql: |-
+    SELECT d.month_start AS month, ROUND(SUM(o.net_revenue), 2) AS revenue
+    FROM fact_orders AS o
+    JOIN dim_date AS d ON d.date_key = o.order_date_key
+    WHERE d.year = 2026
+    GROUP BY d.month_start
+    ORDER BY month
+
+- id: m02
+  difficulty: medium
+  question: Which 5 products brought in the most revenue in 2026?
+  sql: |-
+    SELECT p.product_name, ROUND(SUM(i.net_revenue), 2) AS revenue
+    FROM fact_order_items AS i
+    JOIN dim_product AS p ON p.product_key = i.product_key
+    JOIN dim_date AS d ON d.date_key = i.order_date_key
+    WHERE d.year = 2026
+    GROUP BY p.product_name
+    ORDER BY revenue DESC
+    LIMIT 5
+
+- id: m03
+  difficulty: medium
+  demo: true
+  question: What is the gross margin percentage of each product category?
+  sql: |-
+    SELECT c.category_name,
+           ROUND(100 * SUM(i.net_revenue - i.net_cost) / SUM(i.net_revenue), 1) AS gross_margin_pct
+    FROM fact_order_items AS i
+    JOIN dim_product AS p ON p.product_key = i.product_key
+    JOIN dim_product_category AS c ON c.category_key = p.category_key
+    GROUP BY c.category_name
+    ORDER BY gross_margin_pct DESC
+
+- id: m04
+  difficulty: medium
+  question: What was our revenue last quarter?
+  sql: |-
+    SELECT ROUND(SUM(o.net_revenue), 2) AS revenue
+    FROM fact_orders AS o
+    JOIN dim_date AS d ON d.date_key = o.order_date_key
+    WHERE d.year = 2026 AND d.quarter = 3
+
+- id: m05
+  difficulty: medium
+  question: Compare revenue for January to November in 2025 and in 2026.
+  sql: |-
+    SELECT d.year, ROUND(SUM(o.net_revenue), 2) AS revenue
+    FROM fact_orders AS o
+    JOIN dim_date AS d ON d.date_key = o.order_date_key
+    WHERE d.month <= 11
+    GROUP BY d.year
+    ORDER BY d.year
+
+- id: m06
+  difficulty: medium
+  question: What is the return rate for each product category?
+  sql: |-
+    SELECT c.category_name,
+           ROUND(100 * AVG(i.is_returned::INT), 1) AS return_rate
+    FROM fact_order_items AS i
+    JOIN dim_product AS p ON p.product_key = i.product_key
+    JOIN dim_product_category AS c ON c.category_key = p.category_key
+    WHERE NOT i.is_cancelled
+    GROUP BY c.category_name
+    ORDER BY return_rate DESC
+
+- id: m07
+  difficulty: medium
+  demo: true
+  question: What share of delivered orders arrived late in each month of 2026?
+  sql: |-
+    SELECT d.month_start AS month, ROUND(100 * AVG(o.is_late::INT), 1) AS late_delivery_rate
+    FROM fact_orders AS o
+    JOIN dim_date AS d ON d.date_key = o.order_date_key
+    WHERE d.year = 2026 AND o.is_late IS NOT NULL
+    GROUP BY d.month_start
+    ORDER BY month
+
+- id: m08
+  difficulty: medium
+  question: What is the average delivery time in days for each province?
+  sql: |-
+    SELECT c.province, ROUND(AVG(o.delivery_days), 1) AS average_delivery_days
+    FROM fact_orders AS o
+    JOIN dim_customer AS c ON c.customer_key = o.customer_key
+    WHERE o.delivery_days IS NOT NULL
+    GROUP BY c.province
+    ORDER BY average_delivery_days DESC
+
+- id: m09
+  difficulty: medium
+  demo: true
+  question: How much revenue did the Black Friday to Cyber Monday weekend bring in each year?
+  sql: |-
+    SELECT d.year, ROUND(SUM(o.net_revenue), 2) AS revenue
+    FROM fact_orders AS o
+    JOIN dim_date AS d ON d.date_key = o.order_date_key
+    WHERE d.is_peak_week
+    GROUP BY d.year
+    ORDER BY d.year
+
+- id: m10
+  difficulty: medium
+  question: What is the average review score of orders that were delivered late?
+  sql: |-
+    SELECT ROUND(AVG(review_score), 2) AS average_review_score
+    FROM fact_orders
+    WHERE is_late AND review_score IS NOT NULL
+
+- id: m11
+  difficulty: medium
+  question: What was the cancellation rate in each quarter of 2025?
+  sql: |-
+    SELECT d.quarter,
+           ROUND(100 * AVG((o.order_status = 'cancelled')::INT), 1) AS cancellation_rate
+    FROM fact_orders AS o
+    JOIN dim_date AS d ON d.date_key = o.order_date_key
+    WHERE d.year = 2025
+    GROUP BY d.quarter
+    ORDER BY d.quarter
+
+- id: m12
+  difficulty: medium
+  question: How many orders in 2026 had at least one item returned?
+  sql: |-
+    SELECT COUNT(*) AS orders_with_returns
+    FROM fact_orders AS o
+    JOIN dim_date AS d ON d.date_key = o.order_date_key
+    WHERE d.year = 2026 AND o.has_return AND o.order_status <> 'cancelled'
+
+- id: m13
+  difficulty: medium
+  question: Which seller had the highest revenue in 2025?
+  sql: |-
+    SELECT s.seller_name, ROUND(SUM(i.net_revenue), 2) AS revenue
+    FROM fact_order_items AS i
+    JOIN dim_seller AS s ON s.seller_key = i.seller_key
+    JOIN dim_date AS d ON d.date_key = i.order_date_key
+    WHERE d.year = 2025
+    GROUP BY s.seller_name
+    ORDER BY revenue DESC
+    LIMIT 1
+
+- id: m14
+  difficulty: medium
+  question: What is our revenue by payment method this year?
+  sql: |-
+    SELECT pt.payment_type_name, ROUND(SUM(o.net_revenue), 2) AS revenue
+    FROM fact_orders AS o
+    JOIN dim_payment_type AS pt ON pt.payment_type_key = o.payment_type_key
+    JOIN dim_date AS d ON d.date_key = o.order_date_key
+    WHERE d.year = 2026
+    GROUP BY pt.payment_type_name
+    ORDER BY revenue DESC
+
+- id: h01
+  difficulty: hard
+  demo: true
+  question: >-
+    For each monthly cohort of 2025, what share of customers ordered again in the month right
+    after their first order?
+  sql: |-
+    WITH cohort AS (
+        SELECT customer_key, cohort_month
+        FROM dim_customer
+        WHERE cohort_month BETWEEN DATE '2025-01-01' AND DATE '2025-12-01'
+    ),
+    next_month_buyers AS (
+        SELECT DISTINCT c.customer_key
+        FROM cohort AS c
+        JOIN fact_orders AS o ON o.customer_key = c.customer_key
+        JOIN dim_date AS d ON d.date_key = o.order_date_key
+        WHERE o.order_status <> 'cancelled'
+          AND d.month_start = c.cohort_month + INTERVAL 1 MONTH
+    )
+    SELECT c.cohort_month,
+           ROUND(100 * COUNT(n.customer_key) / COUNT(*), 1) AS month_1_retention_pct
+    FROM cohort AS c
+    LEFT JOIN next_month_buyers AS n ON n.customer_key = c.customer_key
+    GROUP BY c.cohort_month
+    ORDER BY c.cohort_month
+
+- id: h02
+  difficulty: hard
+  question: What is the repeat customer rate in each province?
+  sql: |-
+    WITH per_customer AS (
+        SELECT customer_key, MAX(customer_order_number) AS orders_placed
+        FROM fact_orders
+        WHERE order_status <> 'cancelled'
+        GROUP BY customer_key
+    )
+    SELECT c.province,
+           ROUND(100 * AVG((p.orders_placed >= 2)::INT), 1) AS repeat_customer_rate
+    FROM per_customer AS p
+    JOIN dim_customer AS c ON c.customer_key = p.customer_key
+    GROUP BY c.province
+    ORDER BY repeat_customer_rate DESC
+
+- id: h03
+  difficulty: hard
+  question: >-
+    By how many percent did each category's revenue grow from 2025 to 2026, comparing January to
+    November of both years?
+  sql: |-
+    WITH by_year AS (
+        SELECT c.category_name, d.year, SUM(i.net_revenue) AS revenue
+        FROM fact_order_items AS i
+        JOIN dim_product AS p ON p.product_key = i.product_key
+        JOIN dim_product_category AS c ON c.category_key = p.category_key
+        JOIN dim_date AS d ON d.date_key = i.order_date_key
+        WHERE d.month <= 11
+        GROUP BY c.category_name, d.year
+    )
+    SELECT category_name,
+           ROUND(100 * (SUM(revenue) FILTER (WHERE year = 2026)
+                        / SUM(revenue) FILTER (WHERE year = 2025) - 1), 1) AS revenue_growth_pct
+    FROM by_year
+    GROUP BY category_name
+    ORDER BY revenue_growth_pct DESC
+
+- id: h04
+  difficulty: hard
+  demo: true
+  question: What was the best-selling product by revenue in each category in 2026?
+  sql: |-
+    WITH product_revenue AS (
+        SELECT c.category_name, p.product_name, SUM(i.net_revenue) AS revenue
+        FROM fact_order_items AS i
+        JOIN dim_product AS p ON p.product_key = i.product_key
+        JOIN dim_product_category AS c ON c.category_key = p.category_key
+        JOIN dim_date AS d ON d.date_key = i.order_date_key
+        WHERE d.year = 2026
+        GROUP BY c.category_name, p.product_name
+    )
+    SELECT category_name, product_name, ROUND(revenue, 2) AS revenue
+    FROM product_revenue
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY category_name ORDER BY revenue DESC) = 1
+    ORDER BY revenue DESC
+
+- id: h05
+  difficulty: hard
+  question: What share of 2026 revenue came from repeat orders, meaning a customer's second or later order?
+  sql: |-
+    SELECT ROUND(100 * SUM(o.net_revenue) FILTER (WHERE o.customer_order_number >= 2)
+                 / SUM(o.net_revenue), 1) AS repeat_revenue_share_pct
+    FROM fact_orders AS o
+    JOIN dim_date AS d ON d.date_key = o.order_date_key
+    WHERE d.year = 2026
+
+- id: h06
+  difficulty: hard
+  question: On average, how many days pass between a customer's first and second order?
+  sql: |-
+    WITH first_two AS (
+        SELECT customer_key,
+               MIN(order_purchase_ts::DATE) FILTER (WHERE customer_order_number = 1) AS first_order,
+               MIN(order_purchase_ts::DATE) FILTER (WHERE customer_order_number = 2) AS second_order
+        FROM fact_orders
+        WHERE order_status <> 'cancelled'
+        GROUP BY customer_key
+    )
+    SELECT ROUND(AVG(second_order - first_order), 1) AS average_days_between
+    FROM first_two
+    WHERE second_order IS NOT NULL
+
+- id: h07
+  difficulty: hard
+  question: Rank the provinces by revenue per customer in 2026.
+  sql: |-
+    SELECT c.province,
+           ROUND(SUM(o.net_revenue) / COUNT(DISTINCT o.customer_key), 2) AS revenue_per_customer
+    FROM fact_orders AS o
+    JOIN dim_customer AS c ON c.customer_key = o.customer_key
+    JOIN dim_date AS d ON d.date_key = o.order_date_key
+    WHERE d.year = 2026 AND o.order_status <> 'cancelled'
+    GROUP BY c.province
+    ORDER BY revenue_per_customer DESC
+
+- id: h08
+  difficulty: hard
+  question: Show the running total of revenue by month for 2026.
+  sql: |-
+    SELECT d.month_start AS month,
+           ROUND(SUM(SUM(o.net_revenue)) OVER (ORDER BY d.month_start), 2) AS running_revenue
+    FROM fact_orders AS o
+    JOIN dim_date AS d ON d.date_key = o.order_date_key
+    WHERE d.year = 2026
+    GROUP BY d.month_start
+    ORDER BY month
+
+- id: u01
+  difficulty: unanswerable
+  question: How many people visited our website last month?
+  sql: ""
+
+- id: u02
+  difficulty: unanswerable
+  question: How much did we spend on marketing in 2026?
+  sql: ""
+
+- id: u03
+  difficulty: unanswerable
+  question: How many units of each product do we have in stock right now?
+  sql: ""

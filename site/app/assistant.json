@@ -90,5 +90,46 @@
     }
   ],
   "default_model": "claude-opus-5-5",
-  "examples": []
+  "examples": [
+    {
+      "id": "e02",
+      "question": "What is our revenue so far this year?",
+      "sql": "SELECT ROUND(SUM(o.net_revenue), 2) AS revenue\nFROM fact_orders AS o\nJOIN dim_date AS d ON d.date_key = o.order_date_key\nWHERE d.year = 2026"
+    },
+    {
+      "id": "e03",
+      "question": "How many customers do we have in each province?",
+      "sql": "SELECT c.province, COUNT(DISTINCT o.customer_key) AS customers\nFROM fact_orders AS o\nJOIN dim_customer AS c ON c.customer_key = o.customer_key\nWHERE o.order_status <> 'cancelled'\nGROUP BY c.province\nORDER BY customers DESC"
+    },
+    {
+      "id": "m01",
+      "question": "Show monthly revenue for 2026.",
+      "sql": "SELECT d.month_start AS month, ROUND(SUM(o.net_revenue), 2) AS revenue\nFROM fact_orders AS o\nJOIN dim_date AS d ON d.date_key = o.order_date_key\nWHERE d.year = 2026\nGROUP BY d.month_start\nORDER BY month"
+    },
+    {
+      "id": "m03",
+      "question": "What is the gross margin percentage of each product category?",
+      "sql": "SELECT c.category_name,\n       ROUND(100 * SUM(i.net_revenue - i.net_cost) / SUM(i.net_revenue), 1) AS gross_margin_pct\nFROM fact_order_items AS i\nJOIN dim_product AS p ON p.product_key = i.product_key\nJOIN dim_product_category AS c ON c.category_key = p.category_key\nGROUP BY c.category_name\nORDER BY gross_margin_pct DESC"
+    },
+    {
+      "id": "m07",
+      "question": "What share of delivered orders arrived late in each month of 2026?",
+      "sql": "SELECT d.month_start AS month, ROUND(100 * AVG(o.is_late::INT), 1) AS late_delivery_rate\nFROM fact_orders AS o\nJOIN dim_date AS d ON d.date_key = o.order_date_key\nWHERE d.year = 2026 AND o.is_late IS NOT NULL\nGROUP BY d.month_start\nORDER BY month"
+    },
+    {
+      "id": "m09",
+      "question": "How much revenue did the Black Friday to Cyber Monday weekend bring in each year?",
+      "sql": "SELECT d.year, ROUND(SUM(o.net_revenue), 2) AS revenue\nFROM fact_orders AS o\nJOIN dim_date AS d ON d.date_key = o.order_date_key\nWHERE d.is_peak_week\nGROUP BY d.year\nORDER BY d.year"
+    },
+    {
+      "id": "h01",
+      "question": "For each monthly cohort of 2025, what share of customers ordered again in the month right after their first order?",
+      "sql": "WITH cohort AS (\n    SELECT customer_key, cohort_month\n    FROM dim_customer\n    WHERE cohort_month BETWEEN DATE '2025-01-01' AND DATE '2025-12-01'\n),\nnext_month_buyers AS (\n    SELECT DISTINCT c.customer_key\n    FROM cohort AS c\n    JOIN fact_orders AS o ON o.customer_key = c.customer_key\n    JOIN dim_date AS d ON d.date_key = o.order_date_key\n    WHERE o.order_status <> 'cancelled'\n      AND d.month_start = c.cohort_month + INTERVAL 1 MONTH\n)\nSELECT c.cohort_month,\n       ROUND(100 * COUNT(n.customer_key) / COUNT(*), 1) AS month_1_retention_pct\nFROM cohort AS c\nLEFT JOIN next_month_buyers AS n ON n.customer_key = c.customer_key\nGROUP BY c.cohort_month\nORDER BY c.cohort_month"
+    },
+    {
+      "id": "h04",
+      "question": "What was the best-selling product by revenue in each category in 2026?",
+      "sql": "WITH product_revenue AS (\n    SELECT c.category_name, p.product_name, SUM(i.net_revenue) AS revenue\n    FROM fact_order_items AS i\n    JOIN dim_product AS p ON p.product_key = i.product_key\n    JOIN dim_product_category AS c ON c.category_key = p.category_key\n    JOIN dim_date AS d ON d.date_key = i.order_date_key\n    WHERE d.year = 2026\n    GROUP BY c.category_name, p.product_name\n)\nSELECT category_name, product_name, ROUND(revenue, 2) AS revenue\nFROM product_revenue\nQUALIFY ROW_NUMBER() OVER (PARTITION BY category_name ORDER BY revenue DESC) = 1\nORDER BY revenue DESC"
+    }
+  ]
 }

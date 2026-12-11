@@ -69,5 +69,4 @@ def test_output_schema_is_strict():
 
 def test_committed_app_config_is_up_to_date():
     committed = json.loads(APP_CONFIG_PATH.read_text(encoding="utf-8"))
-    fresh = app_config(committed.get("examples"))
-    assert committed == fresh, "site/app/assistant.json is stale: run `make data`"
+    assert committed == app_config(), "site/app/assistant.json is stale: run `make data`"

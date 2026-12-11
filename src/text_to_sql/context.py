@@ -18,6 +18,7 @@ from text_to_sql import models
 from text_to_sql.config import APP_DIR, SEMANTIC_LAYER_PATH, SNAPSHOT_DIR
 from text_to_sql.db import MAX_ROWS, TIMEOUT_S
 from text_to_sql.guard import ALLOWED_TABLES, BLOCKED_FUNCTION_PREFIXES
+from text_to_sql.questions import demo_examples
 from text_to_sql.warehouse import MARTS
 
 APP_CONFIG_PATH = APP_DIR / "assistant.json"
@@ -135,7 +136,7 @@ def build_system_prompt(snapshot_dir: Path = SNAPSHOT_DIR) -> str:
     return "\n\n".join(sections) + "\n"
 
 
-def app_config(examples: list[dict] | None = None) -> dict:
+def app_config() -> dict:
     """Everything the browser app needs, so it and the Python code cannot drift apart."""
     return {
         "system_prompt": build_system_prompt(),
@@ -159,12 +160,12 @@ def app_config(examples: list[dict] | None = None) -> dict:
             for m in models.MODELS
         ],
         "default_model": models.DEFAULT_MODEL,
-        "examples": examples or [],
+        "examples": demo_examples(),
     }
 
 
-def write_app_config(path: Path = APP_CONFIG_PATH, examples: list[dict] | None = None) -> Path:
-    text = json.dumps(app_config(examples), indent=2, ensure_ascii=False) + "\n"
+def write_app_config(path: Path = APP_CONFIG_PATH) -> Path:
+    text = json.dumps(app_config(), indent=2, ensure_ascii=False) + "\n"
     path.write_text(text, encoding="utf-8", newline="\n")
     return path
 
