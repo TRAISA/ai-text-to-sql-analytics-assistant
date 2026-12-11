@@ -1,0 +1,198 @@
+# MapleCart semantic layer: the business definitions the BI team has agreed on.
+# The assistant's prompt is built from this file, so "revenue" means the same thing in every
+# answer, whoever asks. Change a definition here and every answer changes with it.
+
+company: MapleCart, a fictional Canadian online home-goods store (CAD, synthetic data)
+dialect: DuckDB
+data_period:
+  first_day: 2025-01-01
+  last_day: 2026-11-30
+  today: 2026-12-01 # questions are answered as if asked on this day
+
+tables:
+  fact_orders:
+    grain: one row per order (cancelled orders included)
+    columns:
+      order_status: "'delivered', 'shipped' (still in transit) or 'cancelled'"
+      order_date_key: order date as YYYYMMDD; joins dim_date.date_key
+      order_purchase_ts: date and time the order was placed
+      net_revenue: revenue that counts (0 for cancelled orders, returned lines excluded)
+      net_cost: product cost of the lines that count as revenue
+      items_amount: value of the items as ordered, before returns and cancellations
+      freight_amount: shipping charged; not revenue
+      payment_total: amount paid, including freight
+      units: items in the order
+      has_return: true if any line of the order was returned
+      delivery_days: days from order to delivery; NULL until delivered
+      is_late: delivered after the estimated date; NULL until delivered
+      review_score: 1 to 5 stars; NULL if the customer left no review
+      customer_order_number: 1 for a customer's first order, 2 for their second, ...; NULL for cancelled orders
+  fact_order_items:
+    grain: one row per order line
+    columns:
+      line_amount: quantity x unit_price, as ordered
+      net_revenue: line_amount, but 0 if the order was cancelled or the line returned
+      net_cost: product cost of the line if it counts as revenue, else 0
+      is_returned: the line was returned
+      is_cancelled: the order was cancelled
+  dim_date:
+    grain: one row per calendar day, 2025-01-01 to 2026-12-31
+    columns:
+      date_key: YYYYMMDD integer
+      month_start: first day of the month; use it for monthly series
+      week_start: Monday of the week
+      quarter: 1 to 4
+      day_of_week: 1 = Monday ... 7 = Sunday
+      is_peak_week: Black Friday to Cyber Monday (2025-11-28 to 12-01 and 2026-11-27 to 11-30)
+  dim_customer:
+    grain: one row per person (duplicate accounts already merged)
+    columns:
+      province: two-letter Canadian province code
+      first_order_date: date of the first order that was not cancelled
+      cohort_month: month of the first order; use it for cohorts
+  dim_product:
+    grain: one row per product
+    columns:
+      list_price: current list price
+      unit_cost: what MapleCart pays the seller per unit
+  dim_product_category:
+    grain: one row per category
+  dim_seller:
+    grain: one row per supplier that MapleCart sells for
+  dim_payment_type:
+    grain: one row per payment method
+    columns:
+      payment_type_name: readable name; use it in answers
+
+joins:
+  - fact_orders.customer_key = dim_customer.customer_key
+  - fact_orders.order_date_key = dim_date.date_key
+  - fact_orders.payment_type_key = dim_payment_type.payment_type_key
+  - fact_order_items.order_id = fact_orders.order_id
+  - fact_order_items.order_date_key = dim_date.date_key
+  - fact_order_items.customer_key = dim_customer.customer_key
+  - fact_order_items.product_key = dim_product.product_key
+  - fact_order_items.seller_key = dim_seller.seller_key
+  - dim_product.category_key = dim_product_category.category_key
+
+metrics:
+  revenue:
+    also_called: [sales, net revenue, net sales]
+    definition: SUM(net_revenue). Cancelled orders and returned lines count as 0; freight and tax are never revenue.
+  gross_sales:
+    definition: SUM(fact_order_items.line_amount) WHERE NOT is_cancelled. Before returns.
+  orders:
+    also_called: [order count, number of orders]
+    definition: COUNT(*) FROM fact_orders WHERE order_status <> 'cancelled'
+  average_order_value:
+    also_called: [AOV, basket size]
+    definition: revenue / orders, both as defined here
+  units_sold:
+    definition: SUM(fact_order_items.quantity) WHERE NOT is_cancelled AND NOT is_returned
+  gross_margin:
+    definition: SUM(net_revenue - net_cost)
+  gross_margin_pct:
+    definition: 100 * SUM(net_revenue - net_cost) / SUM(net_revenue)
+  customers:
+    also_called: [active customers, buyers]
+    definition: COUNT(DISTINCT customer_key) over orders that were not cancelled
+  new_customers:
+    definition: customers whose dim_customer.first_order_date falls in the period
+  repeat_customers:
+    definition: customers with at least two orders that were not cancelled (customer_order_number >= 2 exists)
+  repeat_customer_rate:
+    definition: 100 * repeat_customers / customers with at least one order that was not cancelled
+  return_rate:
+    definition: 100 * returned lines / all lines, on orders that were not cancelled (fact_order_items)
+  late_delivery_rate:
+    definition: 100 * AVG(is_late::INT) over delivered orders (is_late IS NOT NULL)
+  average_delivery_days:
+    definition: AVG(delivery_days) over delivered orders
+  average_review_score:
+    definition: AVG(review_score) over orders with a review
+  cancellation_rate:
+    definition: 100 * cancelled orders / all orders
+
+time_rules:
+  - Date questions use the order date (order_date_key joined to dim_date), not the delivery date.
+  - '"This year" or "year to date" means 2026-01-01 to 2026-11-30. "Last year" means 2025.'
+  - '"Last month" means November 2026. "Last quarter" means Q3 2026 (July to September), the last complete quarter.'
+  - '"Last 30 days" means 2026-11-01 to 2026-11-30. "Last 12 months" means 2025-12-01 to 2026-11-30.'
+  - A month with no data after 2026-11-30 is not zero; it has not happened yet.
+
+answer_rules:
+  - Write one DuckDB SELECT statement (WITH clauses are fine). Never change data or settings.
+  - Use only the tables and columns listed here. No file, URL or system functions.
+  - Use the metric definitions exactly as written, and the readable name columns (category_name, payment_type_name, seller_name) rather than keys.
+  - Give every output column a clear snake_case name, for example revenue, orders, month.
+  - Round money to 2 decimals and percentages to 1 decimal.
+  - Put the time column first in a time series and order by it. Order rankings by the metric, largest first, and limit them to 10 rows unless the question says otherwise.
+  - If the question cannot be answered from this data, say so instead of guessing.
+
+examples:
+  - question: What was our revenue last month?
+    sql: |-
+      SELECT ROUND(SUM(o.net_revenue), 2) AS revenue
+      FROM fact_orders AS o
+      JOIN dim_date AS d ON d.date_key = o.order_date_key
+      WHERE d.month_start = DATE '2026-11-01'
+  - question: Show monthly revenue for 2025.
+    sql: |-
+      SELECT d.month_start AS month, ROUND(SUM(o.net_revenue), 2) AS revenue
+      FROM fact_orders AS o
+      JOIN dim_date AS d ON d.date_key = o.order_date_key
+      WHERE d.year = 2025
+      GROUP BY d.month_start
+      ORDER BY month
+  - question: Which product categories bring in the most revenue this year?
+    sql: |-
+      SELECT c.category_name, ROUND(SUM(i.net_revenue), 2) AS revenue
+      FROM fact_order_items AS i
+      JOIN dim_product AS p ON p.product_key = i.product_key
+      JOIN dim_product_category AS c ON c.category_key = p.category_key
+      JOIN dim_date AS d ON d.date_key = i.order_date_key
+      WHERE d.year = 2026
+      GROUP BY c.category_name
+      ORDER BY revenue DESC
+  - question: What is our average order value by payment method?
+    sql: |-
+      SELECT pt.payment_type_name,
+             ROUND(SUM(o.net_revenue) / COUNT(*), 2) AS average_order_value
+      FROM fact_orders AS o
+      JOIN dim_payment_type AS pt ON pt.payment_type_key = o.payment_type_key
+      WHERE o.order_status <> 'cancelled'
+      GROUP BY pt.payment_type_name
+      ORDER BY average_order_value DESC
+  - question: What share of delivered orders arrived late in each province?
+    sql: |-
+      SELECT c.province,
+             ROUND(100 * AVG(o.is_late::INT), 1) AS late_delivery_rate
+      FROM fact_orders AS o
+      JOIN dim_customer AS c ON c.customer_key = o.customer_key
+      WHERE o.is_late IS NOT NULL
+      GROUP BY c.province
+      ORDER BY late_delivery_rate DESC
+  - question: How many new customers did we get each quarter?
+    sql: |-
+      SELECT d.year, d.quarter, COUNT(*) AS new_customers
+      FROM dim_customer AS c
+      JOIN dim_date AS d ON d.full_date = c.first_order_date
+      GROUP BY d.year, d.quarter
+      ORDER BY d.year, d.quarter
+  - question: Who are our top 5 sellers by gross margin?
+    sql: |-
+      SELECT s.seller_name, ROUND(SUM(i.net_revenue - i.net_cost), 2) AS gross_margin
+      FROM fact_order_items AS i
+      JOIN dim_seller AS s ON s.seller_key = i.seller_key
+      GROUP BY s.seller_name
+      ORDER BY gross_margin DESC
+      LIMIT 5
+  - question: What percentage of customers have ordered more than once?
+    sql: |-
+      SELECT ROUND(100 * COUNT(*) FILTER (WHERE max_order >= 2) / COUNT(*), 1) AS repeat_customer_rate
+      FROM (
+          SELECT customer_key, MAX(customer_order_number) AS max_order
+          FROM fact_orders
+          WHERE order_status <> 'cancelled'
+          GROUP BY customer_key
+      ) AS per_customer

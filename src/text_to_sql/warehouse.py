@@ -73,6 +73,9 @@ def main() -> None:
     parser.add_argument("--scale", type=float, default=1.0)
     args = parser.parse_args()
     build(args.seed, args.scale)
+    from text_to_sql.context import write_app_config  # needs the snapshot just written
+
+    print(f"wrote {write_app_config().relative_to(SNAPSHOT_DIR.parents[1])}")
 
 
 if __name__ == "__main__":
