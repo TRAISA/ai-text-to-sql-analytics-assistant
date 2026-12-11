@@ -1,8 +1,9 @@
 """A local stand-in for the Claude Messages API, for tests and offline demos.
 
-It answers POST /v1/messages in the API's response shape, records every request it receives,
-and sends the CORS headers a browser needs. A `responder` function decides each reply; the
-default one answers the evaluation questions with their reference SQL.
+It answers POST /v1/messages in the API's response shape (and GET /v1/models/{id}, the free
+key check), records every request it receives, and sends the CORS headers a browser needs.
+A `responder` function decides each reply; the default one answers the evaluation questions with
+their reference SQL. Add "(test the fix)" to a question to see one failed query get corrected.
 
     uv run python -m text_to_sql.mock_api --port 8787
     # then point the SDK at it: Anthropic(base_url="http://127.0.0.1:8787", api_key="test")
@@ -57,6 +58,8 @@ def reference_responder(request: dict) -> dict:
     if "output_config" not in request or "format" not in request["output_config"]:
         return message("This is the local stand-in, so there is no real explanation here.")
     question = request["messages"][0]["content"]
+    if "(test the fix)" in question and len(request["messages"]) == 1:
+        return draft("SELECT revenue FROM fact_orders", title="Orders")  # no such column
     for q in load_questions():
         if q.question == question:
             if not q.answerable:
@@ -83,12 +86,27 @@ class MockAPI:
             def _cors(self):
                 self.send_header("Access-Control-Allow-Origin", "*")
                 self.send_header("Access-Control-Allow-Headers", "*")
-                self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
+                self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 
             def do_OPTIONS(self):  # browser preflight
                 self.send_response(204)
                 self._cors()
                 self.end_headers()
+
+            def do_GET(self):  # GET /v1/models/{id}: the free check that a key works
+                if not self.path.startswith("/v1/models/"):
+                    self.send_response(404)
+                    self.end_headers()
+                    return
+                api.headers.append({k.lower(): v for k, v in self.headers.items()})
+                model_id = self.path.rsplit("/", 1)[-1].split("?")[0]
+                reply = {"type": "model", "id": model_id, "display_name": model_id,
+                         "created_at": "2026-01-01T00:00:00Z"}  # fmt: skip
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self._cors()
+                self.end_headers()
+                self.wfile.write(json.dumps(reply).encode())
 
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))

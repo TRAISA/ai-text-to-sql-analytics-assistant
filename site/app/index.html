@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The browser enforces this: scripts only from this site and jsDelivr, and network requests
+     only to this site, jsDelivr and extensions.duckdb.org (the data engine and its Parquet and
+     JSON extensions), api.anthropic.com, and a local stand-in API on this machine's port 8787
+     for offline testing. A tester's key cannot be sent anywhere else. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' https://api.anthropic.com https://cdn.jsdelivr.net https://extensions.duckdb.org http://127.0.0.1:8787 http://localhost:8787; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Ask MapleCart | AI analytics assistant by Raisa Tarik Tapti</title>
+<meta name="description" content="Ask a question about MapleCart's orders in plain English. Claude writes the SQL with your own API key; the app checks it and runs it on a read-only copy of the data in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;600&family=Atkinson+Hyperlegible+Next:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="app.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="back" href="../">Read the case study</a>
+  <div class="connection">
+    <p id="connection-status" aria-live="polite"></p>
+    <button id="connect-button" type="button" class="quiet">Connect your Claude API key</button>
+    <button id="forget-button" type="button" class="link" hidden>Forget the key</button>
+  </div>
+</header>
+
+<main>
+  <section class="ask" aria-labelledby="page-title">
+    <h1 id="page-title">Ask MapleCart</h1>
+    <p class="lede">Ask a question about MapleCart's orders in plain English. Claude writes the SQL, the app checks it and runs it on a read-only copy of the data in your browser, and you see every step.</p>
+    <form id="ask-form" class="question-line">
+      <label for="question">Your question</label>
+      <div class="line">
+        <input id="question" type="text" autocomplete="off" spellcheck="true" placeholder="Which categories bring in the most revenue this year?">
+        <button id="ask-button" type="submit">Ask</button>
+      </div>
+    </form>
+    <p id="engine-status" class="engine" aria-live="polite">Loading the data engine.</p>
+    <div class="examples-block">
+      <h2>Or try a question the BI team has already answered</h2>
+      <div id="examples" class="examples"></div>
+    </div>
+    <p id="stand-in" class="stand-in" hidden>Local test mode: requests go to a stand-in API on this machine that answers the example questions with their reference SQL. No real model is used and nothing is billed.</p>
+  </section>
+
+  <section id="sheet" class="sheet" hidden aria-live="polite">
+    <div class="work">
+      <h2 id="sheet-question" class="sheet-question"></h2>
+      <ol class="steps">
+        <li id="step-write"><span class="step-name">Claude writes the SQL</span><span class="step-detail"></span></li>
+        <li id="step-check"><span class="step-name">The guard checks it</span><span class="step-detail"></span></li>
+        <li id="step-run"><span class="step-name">DuckDB runs it in your browser</span><span class="step-detail"></span></li>
+      </ol>
+      <div id="problem" class="problem" hidden><p></p></div>
+      <h3 id="answer-title" class="answer-title"></h3>
+      <div id="figure" class="figure"></div>
+      <div id="explain" class="explain" hidden>
+        <button id="explain-button" type="button" class="quiet">Explain this result</button>
+        <p id="explain-text"></p>
+        <p id="explain-cost" class="small"></p>
+      </div>
+      <details id="sql" class="sql" open hidden>
+        <summary>The SQL that ran</summary>
+        <pre><code></code></pre>
+      </details>
+      <div class="table-block">
+        <div class="table-head">
+          <p id="table-note"></p>
+          <button id="csv-button" type="button" class="link">Download as CSV</button>
+        </div>
+        <div class="table-wrap" tabindex="0" aria-label="Result table"><table id="result-table"></table></div>
+      </div>
+    </div>
+    <aside id="margin" class="margin" aria-label="Notes on this answer"></aside>
+  </section>
+</main>
+
+<dialog id="connect-dialog" aria-labelledby="dialog-title">
+  <form id="connect-form">
+    <h2 id="dialog-title">Connect your Claude API key</h2>
+    <p>Claude writes the SQL on your own Anthropic account, so you pay for what you ask: usually a few US cents a question.</p>
+    <label for="api-key">API key</label>
+    <input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
+    <p class="small">Create a key at <a href="https://platform.claude.com" target="_blank" rel="noopener noreferrer">platform.claude.com</a>, where you can also set a spending limit.</p>
+    <fieldset>
+      <legend>Model</legend>
+      <div id="model-options" class="model-options"></div>
+    </fieldset>
+    <label class="check"><input id="remember" type="checkbox"> Remember the key on this device until I choose "Forget the key"</label>
+    <div class="privacy">
+      <h3>Where your key goes</h3>
+      <p>From this browser to api.anthropic.com, and nowhere else: the page's security policy blocks every other destination. It is never sent to this site. Unless you tick the box, it is kept for this tab only and is gone when you close it.</p>
+    </div>
+    <p id="dialog-error" class="error" role="alert"></p>
+    <div class="actions">
+      <button type="button" id="dialog-cancel" class="quiet">Cancel</button>
+      <button type="submit" id="dialog-connect">Connect</button>
+    </div>
+  </form>
+</dialog>
+
+<footer class="foot">
+  <p>All data is synthetic. MapleCart is a fictional store, modelled on the kind of client reporting work done at Kolom.AI; no real customer or company data is used.</p>
+  <p>Built by Raisa Tarik Tapti, Business Intelligence Developer. <a href="https://github.com/TRAISA/ai-text-to-sql-analytics-assistant">Source code on GitHub</a>, <a href="https://www.linkedin.com/in/raisatariktapti/">LinkedIn</a>.</p>
+</footer>
+</body>
+</html>
