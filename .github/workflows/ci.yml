@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# No secrets: the project ships without an API key. Tests point the real Anthropic SDK at a local
+# stand-in for the API, and the evaluation harness is checked with the reference SQL.
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2  # setup-uv publishes exact version tags only
+        with:
+          enable-cache: true
+
+      - name: Install dependencies (Python version from .python-version)
+        run: uv sync --all-groups --locked
+
+      - name: Lint
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+
+      - name: Tests (Python, plus the JavaScript chart rules with Node)
+        run: uv run pytest -v
+
+      - name: Evaluation harness, checked with the reference SQL
+        run: uv run python -m text_to_sql.evaluate --reference
