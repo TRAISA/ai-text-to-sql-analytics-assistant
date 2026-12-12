@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask MapleCart: an AI analytics assistant | Raisa Tarik Tapti</title>
+<meta name="description" content="Portfolio case study: an AI analytics assistant that turns business questions into SQL you can read, checks it with a parser-based guard, and runs it on a read-only copy of the data. Bring your own Claude API key.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;600&family=Atkinson+Hyperlegible+Next:wght@400;600;700&display=swap">
+<style>
+  :root { --paper:#f2f5f7; --sheet:#fff; --grid:#d6dee5; --ink:#19233f; --pencil:#5b6578; --mark:#2b4c9b;
+          --highlighter:#ffe14d; --red-pen:#b83a2e;
+          --sans:"Atkinson Hyperlegible Next","Segoe UI",system-ui,sans-serif;
+          --mono:"Atkinson Hyperlegible Mono",ui-monospace,"Cascadia Mono",monospace; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 var(--sans); color:var(--ink); background-color:var(--paper);
+         background-image:linear-gradient(to right, rgb(214 222 229 / .45) 1px, transparent 1px),
+                          linear-gradient(to bottom, rgb(214 222 229 / .45) 1px, transparent 1px);
+         background-size:24px 24px; }
+  a { color:var(--mark); text-underline-offset:3px; }
+  :focus-visible { outline:3px solid var(--mark); outline-offset:2px; }
+  code { font-family:var(--mono); font-size:.88em; }
+
+  .bar { max-width:1080px; margin:0 auto; padding:18px 32px; display:flex; justify-content:space-between;
+         gap:12px 24px; flex-wrap:wrap; font-size:15px; }
+  .bar p { margin:0; color:var(--pencil); }
+  .bar nav { display:flex; gap:20px; flex-wrap:wrap; }
+
+  .sheet { max-width:1080px; margin:0 auto 48px; background:var(--sheet); border:1px solid var(--grid); border-radius:2px; }
+  .inner { padding:48px 64px; }
+  .hero { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,1fr); gap:48px; align-items:start;
+          border-bottom:1px solid var(--grid); }
+  h1 { font-size:60px; line-height:1.02; letter-spacing:-.015em; margin:0 0 18px; }
+  .lede { font-size:21px; line-height:1.5; margin:0 0 28px; max-width:30em; }
+  .actions { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+  .button { display:inline-block; font-weight:600; text-decoration:none; padding:12px 20px; border-radius:6px;
+            border:1px solid var(--ink); background:var(--ink); color:#fff; }
+  .button.quiet { background:transparent; color:var(--ink); }
+
+  .worked { background:var(--paper); border-radius:4px; padding:22px 24px; }
+  .worked .q { font-size:20px; font-weight:700; margin:0 0 12px; padding-bottom:10px; border-bottom:2px solid var(--ink); }
+  .worked pre { font:13px/1.55 var(--mono); margin:0 0 16px; white-space:pre-wrap; color:var(--ink); }
+  .worked .a { margin:0; font-size:40px; font-weight:700; line-height:1.15; }
+  .worked .a mark { color:inherit; padding:0 6px;
+                    background:linear-gradient(transparent 52%, var(--highlighter) 52%, var(--highlighter) 90%, transparent 90%); }
+  .worked .by { margin:8px 0 0; font-size:14px; color:var(--pencil); }
+
+  .notice { font-size:15px; color:var(--pencil); border-left:3px solid var(--grid); padding:2px 0 2px 14px; margin:28px 0 0; }
+  .facts { display:grid; grid-template-columns:repeat(5,1fr); border-top:2px solid var(--ink); border-bottom:1px solid var(--grid); margin:32px 0 0; }
+  .facts div { padding:14px 12px 14px 0; }
+  .facts b { display:block; font-size:34px; line-height:1.1; }
+  .facts span { font-size:15px; color:var(--pencil); }
+
+  h2 { font-size:32px; line-height:1.2; margin:56px 0 14px; }
+  h3 { font-size:23px; line-height:1.3; margin:44px 0 8px; }
+  p { max-width:42em; }
+  .findings { margin:0; padding:0; list-style:none; display:grid; gap:14px; max-width:46em; }
+  .findings li { padding-left:22px; position:relative; }
+  .findings li::before { content:""; position:absolute; left:0; top:.62em; width:10px; height:10px; border-radius:50%; background:var(--mark); }
+  .chart { margin:16px 0 8px; }
+  .caption { font-size:15px; color:var(--pencil); margin:4px 0 0; }
+
+  table.data { border-collapse:collapse; width:100%; font-size:15px; margin:14px 0 6px; }
+  table.data th, table.data td { text-align:left; padding:8px 12px 8px 0; border-bottom:1px solid var(--grid); vertical-align:top; }
+  table.data thead th { border-bottom:2px solid var(--ink); }
+  table.data .num { text-align:right; font-variant-numeric:tabular-nums; }
+  table.data code { white-space:pre-wrap; overflow-wrap:anywhere; }
+
+  .layers { counter-reset:layer; list-style:none; padding:0; margin:14px 0; display:grid; grid-template-columns:repeat(3,1fr); gap:24px; }
+  .layers li { counter-increment:layer; border-top:2px solid var(--ink); padding-top:10px; font-size:16px; }
+  .layers li::before { content:counter(layer); display:block; font-weight:700; font-size:22px; color:var(--mark); }
+  .layers b { display:block; }
+
+  ol.recs { padding-left:22px; max-width:46em; }
+  ol.recs li { margin-bottom:12px; }
+  .flow { list-style:none; padding:0; margin:16px 0 24px; display:grid; grid-template-columns:repeat(6,1fr); counter-reset:flow; }
+  .flow li { counter-increment:flow; padding:10px 12px 10px 0; border-top:2px solid var(--ink); font-size:15px; }
+  .flow li::before { content:counter(flow) "  "; font-weight:700; color:var(--mark); }
+  .flow b { display:block; }
+  .cols { display:grid; grid-template-columns:repeat(3,1fr); gap:28px; }
+  .cols h4 { margin:0 0 6px; font-size:17px; }
+  .cols ul { margin:0; padding-left:18px; font-size:15px; }
+  .cols li { margin-bottom:4px; }
+
+  .foot { padding:28px 64px 36px; border-top:1px solid var(--grid); font-size:15px; color:var(--pencil); }
+  .foot p { margin:0 0 4px; }
+  .print-only { display:none; }
+
+  @media (max-width: 860px) {
+    .inner { padding:32px 22px; }
+    .hero { grid-template-columns:1fr; gap:28px; }
+    h1 { font-size:44px; }
+    .lede { font-size:18px; }
+    .facts { grid-template-columns:repeat(2,1fr); }
+    .layers, .cols, .flow { grid-template-columns:1fr; }
+    .bar, .foot { padding-left:18px; padding-right:18px; }
+    h2 { font-size:27px; }
+    table.data { font-size:14px; }
+    .worked .a { font-size:32px; }
+  }
+
+  @page { size:Letter; margin:12mm; }
+  body.print { background:#fff; font-size:13px; line-height:1.5; }
+  body.print .bar, body.print .actions, body.print .web-only { display:none; }
+  body.print .print-only { display:block; }
+  body.print .sheet { border:none; margin:0; max-width:none; }
+  body.print .inner { padding:0; }
+  body.print .hero { gap:28px; padding-bottom:18px; grid-template-columns:minmax(0,1.05fr) minmax(0,1fr); }
+  body.print .facts { grid-template-columns:repeat(5,1fr); }
+  body.print .layers { grid-template-columns:repeat(3,1fr); gap:16px; }
+  body.print .flow { grid-template-columns:repeat(6,1fr); }
+  body.print .cols { grid-template-columns:repeat(3,1fr); gap:16px; }
+  body.print .notice { font-size:11.5px; margin-top:14px; }
+  body.print .facts { margin-top:16px; }
+  body.print .findings { gap:8px; }
+  body.print h1 { font-size:36px; }
+  body.print .lede { font-size:15px; margin-bottom:12px; }
+  body.print .worked { padding:14px 16px; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  body.print .worked .q { font-size:15px; }
+  body.print .worked pre { font-size:10.5px; }
+  body.print .worked .a { font-size:28px; }
+  body.print .facts b { font-size:24px; }
+  body.print .facts span { font-size:12px; }
+  body.print h2 { font-size:22px; margin-top:26px; break-after:avoid; }
+  body.print h3 { font-size:17px; margin-top:22px; break-after:avoid; }
+  body.print .keep, body.print .chart, body.print table.data, body.print .layers { break-inside:avoid; }
+  body.print .page-break { break-before:page; }
+  body.print table.data { font-size:11.5px; }
+  body.print .flow li, body.print .layers li, body.print .cols ul { font-size:12px; }
+  body.print .foot { padding:14px 0 0; }
+</style>
+$plotly_js
+</head>
+<body class="$body_class">
+<header class="bar">
+  <p>A portfolio project by Raisa Tarik Tapti, Business Intelligence Developer</p>
+  <nav><a href="app/">Try the assistant</a><a href="$pdf_name">PDF</a><a href="$repo_url">Code on GitHub</a></nav>
+</header>
+
+<article class="sheet">
+  <div class="inner">
+    <section class="hero">
+      <div>
+        <h1>Ask MapleCart</h1>
+        <p class="lede">An AI analytics assistant that turns a business question into SQL you can read, checks the SQL before it runs, and answers from a read-only copy of the data.</p>
+        <div class="actions">
+          <a class="button" href="app/">Try the assistant</a>
+          <a class="button quiet" href="$pdf_name">Download the PDF</a>
+        </div>
+        <p class="print-only">Try it at ai-text-to-sql-analytics-assistant.vercel.app/app and see the code at $repo_url</p>
+      </div>
+      <div class="worked" aria-label="A worked example">
+        <p class="q">$hero_question</p>
+        <pre>$hero_sql</pre>
+        <p class="a"><mark>$hero_value</mark></p>
+        <p class="by">January to November 2026, by the agreed definition of revenue.</p>
+      </div>
+    </section>
+
+    <p class="notice">All data is synthetic, generated by a seeded script in the repository. It is modelled on the kind of client reporting work done at Kolom.AI but contains no real Kolom.AI customer, employee or financial data. MapleCart is a fictional company. Figures are illustrative only.</p>
+
+    <div class="facts">
+      <div><b>$tables</b><span>tables the assistant may read</span></div>
+      <div><b>$definitions</b><span>agreed business definitions</span></div>
+      <div><b>$questions</b><span>evaluation questions with reference SQL</span></div>
+      <div><b>$attacks</b><span>unsafe queries tested, all refused</span></div>
+      <div><b>0</b><span>API keys shipped: testers bring their own</span></div>
+    </div>
+
+    <h2>The business problem</h2>
+    <p>MapleCart, a fictional online home-goods store, is a client of Kolom.AI's BI team in this scenario. Its managers ask simple questions every week, such as "what did we sell last quarter?", and wait for a BI developer to write the SQL. An AI assistant could answer at once, but only if three things hold: it uses the same definitions as the dashboards, it can never change or leak data, and its accuracy is measured rather than assumed.</p>
+
+    <h2>Key findings</h2>
+    <ul class="findings">
+      <li><b>Definitions decide the answer.</b> Four reasonable ways to count 2026 sales range from $sales_0 to $sales_3, up to $overstatement_pct apart. The assistant is given the $definitions definitions the BI team agreed on, so it gives the same figure the dashboards do.</li>
+      <li><b>The model is never trusted with the data.</b> Every query passes DuckDB's own parser and a check of its syntax tree, then runs on an in-memory copy with file and network access switched off. All $attacks unsafe queries in the test suite are refused.</li>
+      <li><b>Every answer shows its working.</b> The SQL, the checks it passed, the assumptions Claude made and the cost of the question appear next to the chart, so a reader can verify the number instead of trusting it.</li>
+      <li><b>Accuracy is measured, not assumed.</b> $questions questions with reference SQL score any model on the tester's own key. The project ships without a key, so it publishes no accuracy figure of its own.</li>
+    </ul>
+
+    <h2 class="page-break">What the build shows</h2>
+
+    <div class="keep">
+    <h3>Agreed definitions decide the answer</h3>
+    <p>Ask "what did we sell in 2026?" and a model has to choose what to add up. Removing cancelled orders and returns gives the agreed revenue of $sales_0. Counting payments adds shipping ($sales_2), and counting everything ordered adds cancelled orders ($sales_3): $overstatement more than the dashboards show. The semantic layer spells out each definition, and the prompt carries all of them, so the assistant gives the same figure the dashboards do.</p>
+    $chart_sales
+    </div>
+
+    <div class="keep">
+    <h3>The model is never trusted with the data</h3>
+    <p>A model can write a destructive query by mistake as easily as an attacker can ask for one, so the app does not rely on the prompt to prevent it. Three layers stand between Claude's SQL and the data:</p>
+    <ol class="layers">
+      <li><b>The parser</b>DuckDB's own parser reads the query. Only a single SELECT gets through; anything that writes, copies, attaches or changes a setting is refused.</li>
+      <li><b>The syntax tree check</b>Every table the query touches must be one of the $tables published tables. Table functions, file paths, URLs and catalogue lookups are refused.</li>
+      <li><b>The sandbox</b>The query runs on an in-memory copy with file and network access off, settings locked, at most 1,000 rows and 5 seconds.</li>
+    </ol>
+    </div>
+    <div class="keep">
+    <p>The test suite throws $attacks unsafe queries at the guard, in the browser and in Python. All are refused, each with a plain-English reason:</p>
+    $attack_table
+    </div>
+
+    <div class="keep">
+    <h3>Every answer shows its working</h3>
+    <p>The app lays each answer out like a worked solution: the question, three numbered steps (Claude writes the SQL, the guard checks it, DuckDB runs it in the browser), then the chart, the table and the SQL itself. A margin lists the assumptions Claude made, the checks the query passed and what the question cost on the tester's key. If a query fails, the error goes back to Claude once and the margin says so. Without a key, the $examples example questions run their reference SQL, labelled as written by the BI team.</p>
+    $chart_example
+    </div>
+
+    <div class="keep">
+    <h3>Accuracy is measured, not assumed</h3>
+    <p>The evaluation set has $easy easy, $medium medium and $hard hard questions with reference SQL, plus $unanswerable the data cannot answer (website visits, marketing spend, stock), where the only right answer is to decline. A model's answer counts as correct when its query returns the same rows as the reference. <code>make eval</code> runs the set on the tester's own key and reports accuracy by difficulty, cost per question and every miss with its SQL. Running the reference SQL through the same guard and checks scores $questions out of $questions, which shows the harness itself is sound.</p>
+    $chart_evaluation
+    </div>
+
+    <h2>Recommendations</h2>
+    <ol class="recs">
+      <li><b>Write the semantic layer before the prompt.</b> Agree what revenue, orders and customers mean, and put those definitions in front of the model on every question.</li>
+      <li><b>Never let AI-written SQL near the warehouse.</b> Serve a read-only snapshot, check every query with a real parser, and sandbox the engine so a mistake cannot write, copy or reach the network.</li>
+      <li><b>Show the SQL with every answer.</b> Business users will not read most of it, but the analysts who check it will, and showing it is what lets people trust the numbers.</li>
+      <li><b>Measure accuracy on your own questions before rollout,</b> include questions the data cannot answer, and re-run the evaluation whenever the model or the prompt changes.</li>
+      <li><b>Let each team bring its own key and set a spending limit.</b> Prompt caching keeps the shared part of the prompt cheap, and the app shows the cost of each question.</li>
+    </ol>
+
+    <h2>How it's built</h2>
+    <ol class="flow">
+      <li><b>Generate</b>MapleCart's star schema in DuckDB, seeded</li>
+      <li><b>Snapshot</b>8 tables as Parquet, read-only</li>
+      <li><b>Prompt</b>semantic layer and real schema, cached</li>
+      <li><b>Claude</b>structured JSON with SQL and assumptions</li>
+      <li><b>Guard</b>parser, syntax tree, sandbox</li>
+      <li><b>Answer</b>chart, table, SQL, cost</li>
+    </ol>
+    <div class="keep">
+    <p>The prompt is about $prompt_tokens tokens: the schema, the agreed definitions, known values such as the six category names, and eight worked examples. It is identical for every question, so Claude's prompt cache serves it at a tenth of the normal input price. The browser app and the Python evaluation send the same prompt, and tests point the real Anthropic SDK at a local stand-in for the API, so the whole flow is tested without a key.</p>
+    <div class="cols">
+      <div>
+        <h4>Safety</h4>
+        <ul>
+          <li>Bring-your-own key, kept in the browser tab</li>
+          <li>Content-Security-Policy: the page can only talk to Anthropic</li>
+          <li>Parser-based guard, same rules in Python and JavaScript</li>
+        </ul>
+      </div>
+      <div>
+        <h4>Quality</h4>
+        <ul>
+          <li>Reference SQL for every evaluation question</li>
+          <li>One self-correction when a query fails</li>
+          <li>CI with no API key: the model is stood in locally</li>
+        </ul>
+      </div>
+      <div>
+        <h4>Tools</h4>
+        <ul>
+          <li>Claude API (Opus 5.5, Sonnet 5.5, Haiku 5.5)</li>
+          <li>DuckDB and DuckDB-WASM, Parquet, SQL</li>
+          <li>Python, pytest, JavaScript, SVG charts, GitHub Actions</li>
+        </ul>
+      </div>
+    </div>
+    </div>
+  </div>
+  <footer class="foot">
+    <p><b>Raisa Tarik Tapti</b>, Business Intelligence Developer, Toronto, ON</p>
+    <p><a href="$linkedin_url">LinkedIn</a>, <a href="https://github.com/TRAISA">GitHub</a>, <a href="$repo_url">source code for this project</a></p>
+  </footer>
+</article>
+$mobile_js
+</body>
+</html>

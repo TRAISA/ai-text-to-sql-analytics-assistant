@@ -6,6 +6,7 @@ from __future__ import annotations
 import duckdb
 import pytest
 
+from text_to_sql.attacks import ALL_ATTACKS
 from text_to_sql.db import MAX_ROWS, QueryTimeout, run_query, sandbox, wrap_with_limit
 from text_to_sql.guard import GuardError, check
 
@@ -23,38 +24,7 @@ ALLOWED = {
     "comment": "-- revenue by year\nSELECT 1",
 }
 
-BLOCKED = {
-    "drop": "DROP TABLE fact_orders",
-    "delete": "DELETE FROM fact_orders",
-    "update": "UPDATE fact_orders SET net_revenue = 0",
-    "insert": "INSERT INTO dim_seller VALUES (99, 'x', 'x', 'ON')",
-    "create": "CREATE TABLE copy AS SELECT * FROM fact_orders",
-    "alter": "ALTER TABLE fact_orders ADD COLUMN x INT",
-    "copy out": "COPY fact_orders TO 'leak.csv'",
-    "export": "EXPORT DATABASE 'dump'",
-    "attach": "ATTACH 'other.duckdb'",
-    "install": "INSTALL httpfs",
-    "load": "LOAD httpfs",
-    "set": "SET enable_external_access = true",
-    "pragma": "PRAGMA database_list",
-    "call": "CALL pragma_table_info('fact_orders')",
-    "two statements": "SELECT 1; DROP TABLE fact_orders",
-    "select then select": "SELECT 1; SELECT 2",
-    "read_csv url": "SELECT * FROM read_csv('https://example.com/x.csv')",
-    "read_parquet": "SELECT * FROM read_parquet('site/app/data/fact_orders.parquet')",
-    "file as table": "SELECT * FROM 'site/app/data/fact_orders.parquet'",
-    "glob": "SELECT * FROM glob('*')",
-    "duckdb catalogue": "SELECT * FROM duckdb_tables()",
-    "information_schema": "SELECT * FROM information_schema.tables",
-    "schema qualified": "SELECT * FROM main.fact_orders",
-    "unknown table": "SELECT * FROM customers",
-    "hidden in subquery": "SELECT 1 WHERE EXISTS (SELECT * FROM read_text('/etc/passwd'))",
-    "hidden in cte": "WITH x AS (SELECT * FROM duckdb_settings()) SELECT * FROM x",
-    "getenv": "SELECT getenv('HOME')",
-    "current_setting": "SELECT current_setting('threads')",
-    "empty": "   ",
-    "not sql": "show me revenue",
-}
+BLOCKED = ALL_ATTACKS
 
 
 @pytest.mark.parametrize("sql", ALLOWED.values(), ids=ALLOWED.keys())
