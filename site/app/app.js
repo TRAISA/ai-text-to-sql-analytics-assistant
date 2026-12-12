@@ -377,6 +377,13 @@ async function start() {
     state.engine = await createEngine(state.config, location.href);
     setEngineStatus(engineReadyText());
     document.body.dataset.ready = "true";
+    // A link such as app/?example=m03 opens with that example already answered (reference SQL).
+    const linked = state.config.examples.find((ex) => ex.id === params.get("example"));
+    if (linked) {
+      $("#question").value = linked.question;
+      await runReference(linked);
+      document.body.dataset.answered = "true";
+    }
   } catch (e) {
     setEngineStatus(`The data engine could not start in this browser: ${e.message}`);
   }
