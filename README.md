@@ -90,10 +90,9 @@ You need [uv](https://docs.astral.sh/uv/) and GNU make (on Windows: `winget inst
 git clone https://github.com/TRAISA/ai-text-to-sql-analytics-assistant.git
 cd ai-text-to-sql-analytics-assistant
 make setup            # Python 3.11 dependencies
-make data             # rebuild the warehouse and the Parquet snapshot (about 7 s)
+make run              # rebuild the warehouse and snapshot (about 7 s), check the evaluation harness
 make test             # 139 tests; the model is mocked by a local stand-in API
 make app              # the assistant at http://localhost:8000/app/ (bring your own key)
-make eval-reference   # check the evaluation harness, free
 make eval             # evaluate a model on your own key (asks before spending)
 ```
 
